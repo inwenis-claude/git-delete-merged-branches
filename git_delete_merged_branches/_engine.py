@@ -269,32 +269,15 @@ class DeleteMergedBranches:
                 branches_merged_to_all_required_targets.add(topic_branch)
 
         if self._effort_using_squashed_copies:
-            check_for_squash_merges = True
-
-            if candidates_for_squashed_merges:
-                if self._git.has_detached_heads():
-                    self._messenger.tell_info(
-                        "Skipped further inspection of branches because of detached HEAD."
+            for topic_branch in candidates_for_squashed_merges:
+                for target_branch in sorted(required_target_branches):
+                    defacto_merged_into_target = self._has_been_squash_merged_into(
+                        target_branch=target_branch, topic_branch=topic_branch
                     )
-                    check_for_squash_merges = False
-
-                if check_for_squash_merges:
-                    if self._git.has_uncommitted_changes():
-                        self._messenger.tell_info(
-                            "Skipped further inspection of branches due to uncommitted changes."
-                        )
-                        check_for_squash_merges = False
-
-            if check_for_squash_merges:
-                for topic_branch in candidates_for_squashed_merges:
-                    for target_branch in sorted(required_target_branches):
-                        defacto_merged_into_target = self._has_been_squash_merged_into(
-                            target_branch=target_branch, topic_branch=topic_branch
-                        )
-                        if not defacto_merged_into_target:
-                            break
-                    else:  # i.e. no break happened above
-                        branches_merged_to_all_required_targets.add(topic_branch)
+                    if not defacto_merged_into_target:
+                        break
+                else:  # i.e. no break happened above
+                    branches_merged_to_all_required_targets.add(topic_branch)
 
         return branches_merged_to_all_required_targets
 

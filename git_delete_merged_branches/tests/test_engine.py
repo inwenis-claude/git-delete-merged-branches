@@ -224,6 +224,48 @@ class MergeDetectionTest(TestCase):
             self.assertEqual(truly_merged, set())
             self.assertEqual(defacto_merged, expected_defacto_merged)
 
+    @parameterized.expand(
+        [
+            ("detached HEAD in a linked working tree", "git worktree add --detach linked"),
+            ("uncommitted changes in the current one", "echo draft >> file1.txt"),
+        ]
+    )
+    def test_effort_3_squashed_cherries_despite(self, _label, disturb_script):
+        setup_script = dedent("""
+            git init -b trunk
+
+            # Create a commit to base future branches upon
+            echo line1 > file1.txt
+            git add file1.txt
+            git commit -m 'Add file1.txt'
+
+            # Create a de-facto squash-merged branch
+            git checkout -b defacto-squash-merged4
+            echo line2 >> file1.txt
+            git commit -am 'Add line 2'
+            echo line3 >> file1.txt
+            git commit -am 'Add line 3'
+
+            git checkout trunk
+            git merge --squash defacto-squash-merged4
+            git commit -m "Add squashed copy of 'defacto-squash-merged4'"
+        """)
+        with TemporaryDirectory() as d:
+            run_script(setup_script, cwd=d)
+            run_script(disturb_script, cwd=d)
+            git = create_git(d)
+            dmb = create_dmb(git, effort_level=3)
+            self.assertEqual(git.find_local_branches(), ["defacto-squash-merged4", "trunk"])
+
+            truly_merged, defacto_merged = (
+                dmb._find_branches_merged_to_all_targets_for_single_remote(
+                    {"trunk"}, set(), remote_name=None
+                )
+            )
+
+            self.assertEqual(truly_merged, set())
+            self.assertEqual(defacto_merged, {"defacto-squash-merged4"})
+
 
 class RefreshTargetBranchesTest(TestCase):
     def test_refresh_gets_branches_back_in_sync(self):
